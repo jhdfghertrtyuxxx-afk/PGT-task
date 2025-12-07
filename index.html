@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>概率赌博任务（PGT）</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 800px; margin: 40px auto; line-height: 1.6; }
+    h1 { text-align: center; }
+    .btn { padding: 8px 16px; margin-top: 10px; cursor: pointer; }
+    .hidden { display: none; }
+    #task, #end { margin-top: 30px; }
+  </style>
+</head>
+<body>
+
+  <h1>概率赌博任务（PGT）</h1>
+
+  <div id="instruction">
+    <p>每一轮你会得到 <strong>20 点</strong> 本金，你可以在 0–20 范围内自由选择下注多少点。</p>
+    <p>本实验中，中奖概率为 <strong>1/3</strong>。如果中奖，你将获得下注金额的 <strong>4 倍</strong>；如果未中，你将失去本轮全部下注点数。</p>
+    <p>你的目标是在整个实验过程中尽可能多地获得点数。</p>
+    <button class="btn" id="startBtn">开始实验</button>
+  </div>
+
+  <div id="task" class="hidden">
+    <p id="trialInfo"></p>
+    <label>请输入本轮下注点数（0–20）：</label>
+    <input type="number" id="stakeInput" min="0" max="20">
+    <button class="btn" id="betBtn">下注</button>
+
+    <p id="feedback"></p>
+    <p id="totalProfit">当前总收益：0 点</p>
+
+    <button class="btn hidden" id="nextTrialBtn">下一轮</button>
+  </div>
+
+  <div id="end" class="hidden">
+    <h2>实验结束</h2>
+    <p id="finalProfit"></p>
+    <button class="btn" id="downloadBtn">下载结果（CSV）</button>
+  </div>
+
+  <!-- 把脚本直接写在页面里，避免加载失败的问题 -->
+  <script>
+    // 参数设置
+    const N_TRIALS = 40;                 // 总试次数
+    const ENDOWMENT_PER_TRIAL = 20;      // 每轮本金
+    const P_WIN = 1 / 3;                 // 中奖概率
+    const WIN_MULTIPLIER = 4;            // 中奖倍率
+
+    let trial = 0;
+    let totalProfit = 0;
+    let results = [];
+
+    const instructionDiv = document.getElementById("instruction");
+    const taskDiv = document.getElementById("task");
+    const endDiv = document.getElementById("end");
+
+    const startBtn = document.getElementById("startBtn");
+    const betBtn = document.getElementById("betBtn");
+    const nextTrialBtn = document.getElementById("nextTrialBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    const trialInfo = document.getElementById("trialInfo");
+    const stakeInput = document.getElementById("stakeInput");
+    const feedback = document.getElementById("feedback");
+    const totalProfitP = document.getElementById("totalProfit");
+    const finalProfitP = document.getElementById("finalProfit");
+
+    startBtn.addEventListener("click", startExperiment);
+    betBtn.addEventListener("click", onPlaceBet);
+    nextTrialBtn.addEventListener("click", () => {
+      if (trial < N_TRIALS) {
+        runTrial();
+      } else {
+        endExperiment();
+      }
+    });
+    downloadBtn.addEventListener("click", downloadCSV);
+
+    function startExperiment() {
+      instructionDiv.classList.add("hidden");
+      taskDiv.classList.remove("hidden");
+      runTrial();
+    }
+
+    function runTrial() {
+      trial++;
+      feedback.textContent = "";
+      nextTrialBtn.classList.add("hidden");
+      stakeInput.disabled = false;
+      betBtn.disabled = false;
+      stakeInput.value = "";
+      trialInfo.textContent = `第 ${trial} / ${N_TRIALS} 轮，本轮本金：${ENDOWMENT_PER_TRIAL} 点`;
+    }
+
+    function onPlaceBet() {
+      let bet = parseInt(stakeInput.value, 10);
+      if (isNaN(bet) || bet < 0 || bet > ENDOWMENT_PER_TRIAL) {
+        alert("请输入 0 到 20 之间的整数下注金额。");
+        return;
+      }
+
+      stakeInput.disabled = true;
+      betBtn.disabled = true;
+
+      const r = Math.random();
+      let outcome, gain;
+      if (r < P_WIN) {
+        outcome = "win";
+        gain = bet * WIN_MULTIPLIER;
+      } else {
+        outcome = "lose";
+        gain = -bet;
+      }
+      totalProfit += gain;
+
+      const feedbackText = outcome === "win"
+        ? `本轮结果：赢！你下注 ${bet} 点，赢得 ${gain} 点。`
+        : `本轮结果：输。你下注 ${bet} 点，损失 ${-gain} 点。`;
+
+      feedback.textContent = feedbackText;
+      totalProfitP.textContent = `当前总收益：${totalProfit} 点`;
+
+      results.push({
+        trial,
+        stake: bet,
+        outcome,
+        gain,
+        totalProfit
+      });
+
+      nextTrialBtn.classList.remove("hidden");
+    }
+
+    function endExperiment() {
+      taskDiv.classList.add("hidden");
+      endDiv.classList.remove("hidden");
+      finalProfitP.textContent = `你的最终总收益为：${totalProfit} 点。`;
+    }
+
+    function downloadCSV() {
+      const header = "trial,stake,outcome,gain,totalProfit\\n";
+      const lines = results.map(r =>
+        `${r.trial},${r.stake},${r.outcome},${r.gain},${r.totalProfit}`
+      );
+      const csvContent = header + lines.join("\\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "PGT_results.csv";
+      link.click();
+
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
